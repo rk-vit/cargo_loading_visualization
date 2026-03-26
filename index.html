@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CargoViz 3D — Consignment Loading</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+  :root {
+    --bg:#0d0f14;--surface:#141720;--surface2:#1c2030;--surface3:#232840;
+    --border:rgba(100,120,200,0.15);--border2:rgba(100,120,200,0.3);
+    --accent:#4f8ef7;--accent2:#7c5ce7;--accent3:#00d8a3;
+    --danger:#ff5c5c;--warn:#ffa62b;--text:#e8eaf0;--muted:#6b7280;--muted2:#9ca3af;
+    --font:'Space Grotesk',sans-serif;--mono:'JetBrains Mono',monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);height:100vh;
+    display:grid;grid-template-rows:52px 1fr;grid-template-columns:290px 1fr 310px;overflow:hidden;}
+  header{grid-column:1/-1;background:var(--surface);border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 20px;gap:20px;z-index:10;}
+  .logo{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:-.3px;}
+  .logo-icon{width:28px;height:28px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+    border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;}
+  .header-stats{display:flex;gap:18px;margin-left:auto;font-size:12px;font-family:var(--mono);}
+  .hstat{display:flex;flex-direction:column;align-items:flex-end;}
+  .hstat-label{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px;}
+  .hstat-val{color:var(--text);font-weight:500;}
+  .header-actions{display:flex;gap:8px;}
+  .btn{font-family:var(--font);font-size:12px;font-weight:500;padding:6px 14px;border-radius:7px;
+    border:1px solid var(--border2);background:transparent;color:var(--text);cursor:pointer;transition:all .15s;}
+  .btn:hover{background:var(--surface2);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .btn.primary:hover{opacity:.88;}
+  .btn.dbtn{border-color:var(--danger);color:var(--danger);}
+  .btn.dbtn:hover{background:rgba(255,92,92,.1);}
+  /* LEFT */
+  .left-panel{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+  .panel-section{padding:12px 14px;border-bottom:1px solid var(--border);}
+  .panel-title{font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;
+    color:var(--muted);margin-bottom:9px;display:flex;justify-content:space-between;align-items:center;}
+  .cont-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+  .cont-opt{padding:7px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);
+    cursor:pointer;transition:all .15s;font-size:10px;text-align:center;}
+  .cont-opt:hover{border-color:var(--accent);}
+  .cont-opt.active{border-color:var(--accent);background:rgba(79,142,247,.12);color:var(--accent);}
+  .cont-opt .csz{font-size:12px;font-weight:600;font-family:var(--mono);display:block;}
+  .cont-opt .clb{color:var(--muted2);font-size:9px;display:block;margin-top:1px;}
+  #custom-form{display:none;margin-top:8px;background:var(--surface2);border-radius:8px;padding:10px;border:1px solid var(--border);}
+  .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+  .axis-label{font-size:10px;color:var(--muted2);margin-bottom:3px;text-align:center;font-family:var(--mono);}
+  .axis-input{font-family:var(--mono);font-size:12px;padding:6px 0;border-radius:6px;
+    border:1px solid var(--border);background:var(--surface);color:var(--text);width:100%;text-align:center;}
+  .axis-input:focus{outline:none;border-color:var(--accent);}
+  .form-row{display:flex;flex-direction:column;gap:4px;margin-bottom:7px;}
+  .form-label{font-size:11px;color:var(--muted2);font-weight:500;}
+  .form-input{font-family:var(--mono);font-size:12px;padding:7px 10px;border-radius:7px;
+    border:1px solid var(--border);background:var(--surface2);color:var(--text);width:100%;}
+  .form-input:focus{outline:none;border-color:var(--accent);}
+  .dims-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;}
+  .color-row{display:flex;gap:5px;flex-wrap:wrap;}
+  .cdot{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all .15s;}
+  .cdot.sel{border-color:#fff;transform:scale(1.15);}
+  .cargo-list{flex:1;overflow-y:auto;padding:7px 10px;display:flex;flex-direction:column;gap:5px;}
+  .cargo-list::-webkit-scrollbar{width:4px;}
+  .cargo-list::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:4px;}
+  .cargo-item{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;
+    border:1px solid var(--border);background:var(--surface2);font-size:12px;cursor:pointer;transition:all .15s;}
+  .cargo-item:hover{border-color:var(--border2);}
+  .cargo-item.sel{border-color:var(--accent);background:rgba(79,142,247,.08);}
+  .cclr{width:9px;height:9px;border-radius:3px;flex-shrink:0;}
+  .cinfo{flex:1;min-width:0;}
+  .cname{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .cdims{font-family:var(--mono);font-size:9px;color:var(--muted2);margin-top:1px;}
+  .cstat{font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;flex-shrink:0;}
+  .s-pend{background:rgba(255,166,43,.15);color:var(--warn);}
+  .s-in{background:rgba(0,216,163,.12);color:var(--accent3);}
+  .cdel{background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 3px;border-radius:4px;flex-shrink:0;}
+  .cdel:hover{color:var(--danger);}
+  /* VIEWPORT */
+  .viewport{position:relative;overflow:hidden;background:#0a0c10;}
+  canvas#c3d{display:block;width:100%;height:100%;}
+  .vp-hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:11px;
+    color:var(--muted);background:rgba(13,15,20,.75);padding:4px 14px;border-radius:20px;
+    border:1px solid var(--border);backdrop-filter:blur(8px);pointer-events:none;white-space:nowrap;}
+  .sel-badge{position:absolute;top:12px;right:12px;font-size:11px;color:var(--accent);
+    background:rgba(79,142,247,.12);padding:4px 12px;border-radius:20px;
+    border:1px solid rgba(79,142,247,.3);backdrop-filter:blur(8px);display:none;}
+  #cap-banner{display:none;position:absolute;top:46px;left:50%;transform:translateX(-50%);
+    background:rgba(255,92,92,.15);border:1px solid var(--danger);color:var(--danger);
+    padding:5px 18px;border-radius:20px;font-size:12px;font-weight:600;backdrop-filter:blur(8px);white-space:nowrap;}
+  .vp-overlay{position:absolute;bottom:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;}
+  .vp-btn{font-family:var(--font);font-size:11px;font-weight:500;padding:5px 11px;border-radius:6px;
+    border:1px solid var(--border);background:rgba(13,15,20,.78);color:var(--muted2);cursor:pointer;
+    backdrop-filter:blur(8px);transition:all .15s;}
+  .vp-btn:hover{color:var(--text);border-color:var(--border2);}
+  .vp-btn.active{color:var(--accent);border-color:var(--accent);}
+  /* RIGHT */
+  .right-panel{background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+  .vol-wrap{padding:12px 14px;border-bottom:1px solid var(--border);}
+  .bar-bg{height:9px;border-radius:5px;background:var(--surface3);overflow:hidden;margin:5px 0 4px;}
+  .bar-fill{height:100%;border-radius:5px;transition:width .4s ease;}
+  .vfill{background:linear-gradient(90deg,var(--accent3),var(--accent));}
+  .wfill{background:linear-gradient(90deg,var(--warn),#ff7b2b);}
+  .vfill.warn{background:linear-gradient(90deg,var(--warn),#ff7b2b);}
+  .vfill.danger{background:linear-gradient(90deg,var(--danger),#ff8c8c);}
+  .bar-labels{display:flex;justify-content:space-between;font-size:11px;}
+  .vol-pct{font-family:var(--mono);font-size:20px;font-weight:500;margin-bottom:2px;}
+  .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:11px 14px;border-bottom:1px solid var(--border);}
+  .sc{background:var(--surface2);border-radius:8px;padding:8px 10px;border:1px solid var(--border);}
+  .sc-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600;margin-bottom:3px;}
+  .sc-val{font-family:var(--mono);font-size:14px;font-weight:500;}
+  .sc-unit{font-size:10px;color:var(--muted2);margin-left:2px;}
+  .place-sec{padding:11px 14px;border-bottom:1px solid var(--border);}
+  #wt-warn{display:none;margin-top:7px;padding:7px 9px;border-radius:7px;
+    background:rgba(255,92,92,.1);border:1px solid rgba(255,92,92,.3);
+    font-size:11px;color:var(--danger);line-height:1.5;}
+  .pa{display:flex;gap:6px;margin-top:8px;}
+  .pa .btn{flex:1;text-align:center;font-size:11px;}
+  .manifest{flex:1;overflow-y:auto;padding:0 12px 12px;}
+  .manifest::-webkit-scrollbar{width:4px;}
+  .manifest::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:4px;}
+  .mrow{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--border);font-size:11px;}
+  .mrow:last-child{border-bottom:none;}
+  .midx{font-family:var(--mono);color:var(--muted);width:16px;flex-shrink:0;font-size:10px;}
+  .mdot{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+  .mname{flex:1;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .mwt{font-family:var(--mono);color:var(--muted2);font-size:10px;white-space:nowrap;}
+  .mpos{font-family:var(--mono);font-size:9px;color:var(--muted);white-space:nowrap;}
+  .empty{text-align:center;padding:24px 16px;color:var(--muted);font-size:12px;}
+  .eico{font-size:24px;margin-bottom:6px;opacity:.4;}
+  .notif{position:fixed;bottom:16px;right:16px;background:var(--surface2);
+    border:1px solid var(--border2);border-radius:10px;padding:9px 14px;font-size:13px;
+    z-index:2000;display:flex;align-items:center;gap:8px;backdrop-filter:blur(12px);
+    animation:sIn .2s ease;max-width:320px;line-height:1.4;}
+  .notif.error{border-color:var(--danger);color:var(--danger);}
+  .notif.success{border-color:var(--accent3);color:var(--accent3);}
+  .notif.warn{border-color:var(--warn);color:var(--warn);}
+  @keyframes sIn{from{transform:translateY(10px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+  /* 3D Labels CSS */
+  #label-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:hidden;}
+  .box-label{
+    position:absolute;
+    transform:translate(-50%,-100%);
+    background:rgba(8,10,14,0.92);
+    border-radius:5px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    font-weight:500;
+    padding:3px 8px 3px 6px;
+    white-space:nowrap;
+    backdrop-filter:blur(8px);
+    line-height:1.6;
+    pointer-events:none;
+    display:flex;
+    align-items:center;
+    gap:5px;
+  }
+  .box-label-dot{
+    width:7px;height:7px;border-radius:2px;flex-shrink:0;
+  }
+  .box-label-line{
+    position:absolute;
+    width:1px;
+    transform-origin:top center;
+    opacity:0.5;
+    pointer-events:none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">📦</div>
+    CargoViz 3D
+  </div>
+  <span style="font-size:11px;color:var(--muted)">Consignment Loading System</span>
+  <div class="header-stats">
+    <div class="hstat"><span class="hstat-label">Container</span><span class="hstat-val" id="hdr-cont">20ft Standard</span></div>
+    <div class="hstat"><span class="hstat-label">Items</span><span class="hstat-val" id="hdr-items">0/0</span></div>
+    <div class="hstat"><span class="hstat-label">Vol Load</span><span class="hstat-val" id="hdr-vol">0%</span></div>
+    <div class="hstat"><span class="hstat-label">Wt Load</span><span class="hstat-val" id="hdr-wt">0%</span></div>
+  </div>
+  <div class="header-actions">
+    <button class="btn" onclick="autoPackAll()">⚡ Auto-Pack</button>
+    <button class="btn" onclick="clearAll()">Clear</button>
+    <button class="btn primary" onclick="exportManifest()">Export</button>
+  </div>
+</header>
+
+<!-- LEFT PANEL -->
+<div class="left-panel">
+  <div class="panel-section">
+    <div class="panel-title">Container Type</div>
+    <div class="cont-grid">
+      <div class="cont-opt active" data-type="20ft" onclick="selectCont('20ft',this)">
+        <span class="csz">20ft</span><span class="clb">5.9×2.3×2.3m · 28t</span></div>
+      <div class="cont-opt" data-type="40ft" onclick="selectCont('40ft',this)">
+        <span class="csz">40ft</span><span class="clb">12×2.3×2.3m · 28t</span></div>
+      <div class="cont-opt" data-type="truck" onclick="selectCont('truck',this)">
+        <span class="csz">Truck</span><span class="clb">13.6×2.4×2.7m · 24t</span></div>
+      <div class="cont-opt" data-type="pallet" onclick="selectCont('pallet',this)">
+        <span class="csz">Pallet</span><span class="clb">1.2×0.8×1.5m · 1t</span></div>
+      <div class="cont-opt" style="grid-column:1/-1" data-type="custom" onclick="selectCont('custom',this)">
+        <span class="csz">✏ Custom Size</span><span class="clb">Define your own container</span></div>
+    </div>
+    <div id="custom-form">
+      <div style="font-size:10px;color:var(--muted2);margin-bottom:7px;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Custom Dimensions</div>
+      <div class="g3" style="margin-bottom:6px">
+        <div><div class="axis-label">Length (m)</div><input class="axis-input" id="cl" type="number" min="0.5" step="0.1" value="10" oninput="applyCustom()"></div>
+        <div><div class="axis-label">Width (m)</div><input class="axis-input" id="cw" type="number" min="0.5" step="0.1" value="2.4" oninput="applyCustom()"></div>
+        <div><div class="axis-label">Height (m)</div><input class="axis-input" id="ch" type="number" min="0.5" step="0.1" value="2.6" oninput="applyCustom()"></div>
+      </div>
+      <div class="g2" style="margin-bottom:6px">
+        <div><div class="axis-label">Max Wt (kg)</div><input class="axis-input" id="cmw" type="number" min="100" step="100" value="20000" oninput="applyCustom()"></div>
+        <div><div class="axis-label">Name</div><input class="axis-input" id="cnm" type="text" value="Custom" oninput="applyCustom()"></div>
+      </div>
+      <!-- Extra custom truck preset buttons -->
+      <div style="font-size:10px;color:var(--muted2);margin-bottom:5px;margin-top:2px;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Quick Truck Presets</div>
+      <div class="g3">
+        <button class="btn" style="font-size:10px;padding:4px 0;text-align:center" onclick="setTruckPreset(7.7,2.4,2.5,12000,'Mini Truck')">Mini</button>
+        <button class="btn" style="font-size:10px;padding:4px 0;text-align:center" onclick="setTruckPreset(9.6,2.4,2.6,16000,'Medium Truck')">Medium</button>
+        <button class="btn" style="font-size:10px;padding:4px 0;text-align:center" onclick="setTruckPreset(13.6,2.4,2.7,24000,'Full Truck')">Full</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-section">
+    <div class="panel-title">Add Cargo Item</div>
+    <div class="form-row">
+      <label class="form-label">Name</label>
+      <input class="form-input" id="carg-n" type="text" placeholder="e.g. Electronics Box A">
+    </div>
+    <div class="form-row">
+      <label class="form-label">Dimensions (m) — L × W × H</label>
+      <div class="dims-row">
+        <input class="form-input" id="carg-l" type="number" placeholder="L" min="0.05" step="0.05" value="1.0">
+        <input class="form-input" id="carg-w" type="number" placeholder="W" min="0.05" step="0.05" value="1.0">
+        <input class="form-input" id="carg-h" type="number" placeholder="H" min="0.05" step="0.05" value="1.0">
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="form-label">Weight (kg)</label>
+      <input class="form-input" id="carg-wt" type="number" min="1" step="1" value="100">
+    </div>
+    <div class="form-row">
+      <label class="form-label">Color</label>
+      <div class="color-row" id="cpick">
+        <div class="cdot sel" style="background:#4f8ef7" data-c="#4f8ef7" onclick="pickColor('#4f8ef7',this)"></div>
+        <div class="cdot" style="background:#7c5ce7" data-c="#7c5ce7" onclick="pickColor('#7c5ce7',this)"></div>
+        <div class="cdot" style="background:#00d8a3" data-c="#00d8a3" onclick="pickColor('#00d8a3',this)"></div>
+        <div class="cdot" style="background:#ffa62b" data-c="#ffa62b" onclick="pickColor('#ffa62b',this)"></div>
+        <div class="cdot" style="background:#ff5c5c" data-c="#ff5c5c" onclick="pickColor('#ff5c5c',this)"></div>
+        <div class="cdot" style="background:#e84393" data-c="#e84393" onclick="pickColor('#e84393',this)"></div>
+        <div class="cdot" style="background:#fdcb6e" data-c="#fdcb6e" onclick="pickColor('#fdcb6e',this)"></div>
+        <div class="cdot" style="background:#a29bfe" data-c="#a29bfe" onclick="pickColor('#a29bfe',this)"></div>
+      </div>
+    </div>
+    <button class="btn primary" style="width:100%;font-size:13px;padding:8px" onclick="addCargo()">+ Add to Manifest</button>
+  </div>
+
+  <div class="panel-title" style="padding:9px 14px 2px;font-size:10px">
+    MANIFEST <span id="mcnt" style="font-size:10px;font-weight:400;color:var(--muted2)">0 items</span>
+  </div>
+  <div class="cargo-list" id="clist">
+    <div class="empty"><div class="eico">📋</div>Add items to begin</div>
+  </div>
+</div>
+
+<!-- VIEWPORT -->
+<div class="viewport">
+  <canvas id="c3d"></canvas>
+  <div class="vp-hint">🖱 Drag to orbit · Scroll zoom · Right-drag pan</div>
+  <div class="sel-badge" id="sel-badge">—</div>
+  <div id="cap-banner">⚠ CONTAINER AT CAPACITY</div>
+  <div id="label-layer"></div>
+  <div class="vp-overlay">
+    <button class="vp-btn active" onclick="setView('persp',this)">Perspective</button>
+    <button class="vp-btn" onclick="setView('top',this)">Top</button>
+    <button class="vp-btn" onclick="setView('front',this)">Front</button>
+    <button class="vp-btn" onclick="setView('side',this)">Side</button>
+    <button class="vp-btn" onclick="toggleWF(this)">Wireframe</button>
+    <button class="vp-btn active" id="label-btn" onclick="toggleLabels(this)">Labels ON</button>
+    <button class="vp-btn" onclick="resetCam()">Reset</button>
+  </div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="right-panel">
+  <div class="vol-wrap">
+    <div class="panel-title">Utilization</div>
+    <div class="vol-pct"><span id="vpct">0</span>% volume</div>
+    <div class="bar-bg"><div class="bar-fill vfill" id="vbar" style="width:0%"></div></div>
+    <div class="bar-labels">
+      <span style="color:var(--muted);font-size:10px">Volume</span>
+      <span id="vused" style="font-family:var(--mono);font-size:11px;color:var(--accent3)">0/0 m³</span>
+    </div>
+    <div class="bar-bg" style="margin-top:6px"><div class="bar-fill wfill" id="wbar" style="width:0%"></div></div>
+    <div class="bar-labels">
+      <span style="color:var(--muted);font-size:10px">Weight</span>
+      <span id="wused" style="font-family:var(--mono);font-size:11px;color:var(--warn)">0/0 kg</span>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="sc"><div class="sc-lbl">Total Items</div><div class="sc-val" id="s-items">0<span class="sc-unit">pcs</span></div></div>
+    <div class="sc"><div class="sc-lbl">Placed</div><div class="sc-val" id="s-placed">0<span class="sc-unit">pcs</span></div></div>
+    <div class="sc"><div class="sc-lbl">Gross Weight</div><div class="sc-val" id="s-wt">0<span class="sc-unit">kg</span></div></div>
+    <div class="sc"><div class="sc-lbl">Free Volume</div><div class="sc-val" id="s-free">0<span class="sc-unit">m³</span></div></div>
+  </div>
+
+  <div class="place-sec">
+    <div class="panel-title">Place Selected Item</div>
+    <div id="no-sel" style="font-size:12px;color:var(--muted);padding:2px 0">Select an item from manifest first</div>
+    <div id="pl-ctrl" style="display:none">
+      <div class="g3">
+        <div><div class="axis-label">X (m)</div><input class="axis-input" id="px" type="number" step="0.05" value="0" oninput="liveUpdate()"></div>
+        <div><div class="axis-label">Y (m)</div><input class="axis-input" id="py" type="number" step="0.05" value="0" oninput="liveUpdate()"></div>
+        <div><div class="axis-label">Z (m)</div><input class="axis-input" id="pz" type="number" step="0.05" value="0" oninput="liveUpdate()"></div>
+      </div>
+      <div id="wt-warn"></div>
+      <div class="pa">
+        <button class="btn primary" onclick="placeSelected()">Place</button>
+        <button class="btn dbtn" onclick="removeItem()">Remove</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-title" style="padding:9px 14px 4px;font-size:10px">LOAD ORDER</div>
+  <div class="manifest" id="mlist">
+    <div class="empty" style="padding:14px 0"><span style="font-size:11px;color:var(--muted)">No items placed yet</span></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════
+// CONTAINER DEFINITIONS
+// ═══════════════════════════════════════════════════════════
+const CONT = {
+  '20ft' :{ name:'20ft Standard', W:5.9,  D:2.3, H:2.3, maxW:28000 },
+  '40ft' :{ name:'40ft Standard', W:12.0, D:2.3, H:2.3, maxW:28000 },
+  'truck':{ name:'Truck Trailer', W:13.6, D:2.4, H:2.7, maxW:24000 },
+  'pallet':{ name:'Euro Pallet',  W:1.2,  D:0.8, H:1.5, maxW:1000  },
+  'custom':{ name:'Custom',       W:10.0, D:2.4, H:2.6, maxW:20000 }
+};
+
+let curType = '20ft';
+let chosenColor = '#4f8ef7';
+let items = [];
+let selId = null;
+let uid = 1;
+let showLabels = true;
+let wireframe = false;
+const EPS = 0.001; // Slightly larger epsilon for reliable float comparisons
+
+// ═══════════════════════════════════════════════════════════
+// THREE.JS SETUP
+// ═══════════════════════════════════════════════════════════
+const cv = document.getElementById('c3d');
+const renderer = new THREE.WebGLRenderer({ canvas:cv, antialias:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080a0e);
+
+const camera = new THREE.PerspectiveCamera(45,1,0.01,300);
+
+scene.add(new THREE.AmbientLight(0x4466bb, 0.55));
+const sun = new THREE.DirectionalLight(0xffffff,0.9);
+sun.position.set(12,22,10); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); scene.add(sun);
+const fill = new THREE.DirectionalLight(0x2244cc,0.2);
+fill.position.set(-10,6,-6); scene.add(fill);
+scene.add(new THREE.HemisphereLight(0x1a2040,0x0d1020,0.35));
+
+const gridH = new THREE.GridHelper(80,80,0x181e30,0x111722);
+gridH.position.y=-0.005; scene.add(gridH);
+
+const contGrp = new THREE.Group(); scene.add(contGrp);
+const boxGrp  = new THREE.Group(); scene.add(boxGrp);
+
+// ─── Orbit ────────────────────────────────────────────────
+let drag=false, rDrag=false, lm={x:0,y:0};
+let sph={th:0.6, ph:1.0, r:18};
+let pan={x:0,y:0,z:0};
+
+function updCam(){
+  const x=sph.r*Math.sin(sph.ph)*Math.sin(sph.th);
+  const y=sph.r*Math.cos(sph.ph);
+  const z=sph.r*Math.sin(sph.ph)*Math.cos(sph.th);
+  camera.position.set(x+pan.x, y+pan.y, z+pan.z);
+  camera.lookAt(pan.x,pan.y,pan.z);
+}
+cv.addEventListener('mousedown',e=>{drag=true;rDrag=e.button===2;lm={x:e.clientX,y:e.clientY};});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('mousemove',e=>{
+  if(!drag)return;
+  const dx=e.clientX-lm.x, dy=e.clientY-lm.y;
+  rDrag?(pan.x-=dx*.012,pan.y+=dy*.012):(sph.th-=dx*.008,sph.ph=Math.max(.05,Math.min(Math.PI-.05,sph.ph+dy*.008)));
+  lm={x:e.clientX,y:e.clientY}; updCam();
+});
+window.addEventListener('mouseup',()=>drag=false);
+cv.addEventListener('wheel',e=>{sph.r=Math.max(1.5,Math.min(80,sph.r+e.deltaY*.03));updCam();},{passive:true});
+
+function resize(){
+  const vp=cv.parentElement;
+  renderer.setSize(vp.clientWidth,vp.clientHeight);
+  camera.aspect=vp.clientWidth/vp.clientHeight;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);
+
+// ═══════════════════════════════════════════════════════════
+// 3D LABELS — DOM overlay projected from world space
+// ═══════════════════════════════════════════════════════════
+const labelLayer = document.getElementById('label-layer');
+let labelEls = [];
+
+function clearLabels(){ labelEls.forEach(e=>e.remove()); labelEls=[]; }
+
+function worldToScreen(pos3d){
+  const vp = cv.parentElement;
+  const v = pos3d.clone().project(camera);
+  return {
+    x: (v.x * 0.5 + 0.5) * vp.clientWidth,
+    y: (-v.y * 0.5 + 0.5) * vp.clientHeight,
+    visible: v.z > -1 && v.z < 1
+  };
+}
+
+function drawLabels(){
+  clearLabels();
+  if(!showLabels) return;
+  const c = CONT[curType];
+
+  items.filter(i => i.placed).forEach(item => {
+    // World position: top-center of the box
+    const wx = item.px - c.W/2 + item.l/2;
+    const wy = item.py - c.H/2 + item.h;   // top face Y
+    const wz = item.pz - c.D/2 + item.w/2;
+    // Center of box for connector dot
+    const wxc = wx;
+    const wyc = item.py - c.H/2 + item.h/2;
+    const wzc = wz;
+
+    const topPos = new THREE.Vector3(wx, wy, wz);
+    const cenPos = new THREE.Vector3(wxc, wyc, wzc);
+    const sp = worldToScreen(topPos);
+    const sc = worldToScreen(cenPos);
+    if(!sp.visible) return;
+
+    // Connector dot at box center projected
+    const dot = document.createElement('div');
+    dot.style.cssText = `position:absolute;left:${sc.x-3}px;top:${sc.y-3}px;
+      width:6px;height:6px;border-radius:50%;background:${item.color};
+      opacity:0.9;border:1px solid rgba(255,255,255,0.4);`;
+
+    // Vertical line from dot up to label
+    const lineH = Math.max(10, sc.y - sp.y + 10);
+    const line = document.createElement('div');
+    line.style.cssText = `position:absolute;left:${sc.x}px;top:${sp.y}px;
+      width:1px;height:${lineH}px;
+      background:linear-gradient(to top,${item.color},transparent);
+      opacity:0.6;transform:translateX(-50%);`;
+
+    // Label tag
+    const tag = document.createElement('div');
+    const shortName = item.name.length > 14 ? item.name.slice(0,12)+'…' : item.name;
+    const isSel = item.id === selId;
+    tag.style.cssText = `position:absolute;
+      left:${sp.x}px;top:${sp.y}px;
+      transform:translate(-50%,-100%);
+      background:rgba(8,10,14,0.93);
+      border:1px solid ${isSel ? '#4f8ef7' : item.color};
+      color:${isSel ? '#4f8ef7' : item.color};
+      font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;
+      padding:2px 7px 2px 5px;border-radius:5px;
+      white-space:nowrap;backdrop-filter:blur(8px);line-height:1.7;
+      display:flex;align-items:center;gap:5px;
+      box-shadow:0 2px 8px rgba(0,0,0,0.5);`;
+    tag.innerHTML = `<span style="width:7px;height:7px;background:${item.color};border-radius:2px;flex-shrink:0;display:inline-block"></span>${shortName} <span style="color:var(--muted);font-size:9px;margin-left:3px">${item.weight}kg</span>`;
+
+    labelLayer.appendChild(dot);
+    labelLayer.appendChild(line);
+    labelLayer.appendChild(tag);
+    labelEls.push(dot, line, tag);
+  });
+}
+
+// ─── Container Build ──────────────────────────────────────
+function buildContainer(){
+  while(contGrp.children.length) contGrp.remove(contGrp.children[0]);
+  const c = CONT[curType];
+
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(c.W, .05, c.D),
+    new THREE.MeshStandardMaterial({color:0x1c2540,metalness:.5,roughness:.6}));
+  fl.position.set(0,-c.H/2+.025,0); fl.receiveShadow=true; contGrp.add(fl);
+
+  contGrp.add(new THREE.Mesh(new THREE.BoxGeometry(c.W, c.H, c.D),
+    new THREE.MeshStandardMaterial({color:0x0d1a30,metalness:.5,roughness:.5,transparent:true,opacity:.38,side:THREE.BackSide})));
+
+  const eg = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(c.W+.02, c.H+.02, c.D+.02)),
+    new THREE.LineBasicMaterial({color:0x4f8ef7,opacity:.6,transparent:true}));
+  contGrp.add(eg);
+
+  const pm = new THREE.MeshStandardMaterial({color:0x253050,metalness:.8,roughness:.3});
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>{
+    const p = new THREE.Mesh(new THREE.BoxGeometry(.07,c.H,.07),pm);
+    p.position.set(sx*(c.W/2-.035),0,sz*(c.D/2-.035)); contGrp.add(p);
+  });
+
+  const rm = new THREE.MeshStandardMaterial({color:0x182240,metalness:.7,roughness:.4});
+  const nr = Math.max(1,Math.floor(c.W/2));
+  for(let i=1;i<nr;i++){
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(.04,c.H,c.D+.04),rm);
+    rib.position.set(-c.W/2+i*(c.W/nr),0,0); contGrp.add(rib);
+  }
+  pan={x:0,y:0,z:0};
+  resetCam();
+}
+
+// ─── Box Rendering ────────────────────────────────────────
+function h2c(hex){ return new THREE.Color(parseInt(hex.slice(1),16)); }
+
+function refreshBoxes(){
+  while(boxGrp.children.length) boxGrp.remove(boxGrp.children[0]);
+  const c = CONT[curType];
+  items.filter(i => i.placed).forEach(item => {
+    const geo = new THREE.BoxGeometry(item.l, item.h, item.w);
+    const isSel = item.id === selId;
+    const mat = new THREE.MeshStandardMaterial({
+      color: h2c(item.color), metalness:.18, roughness:.65,
+      transparent:true, opacity:.9, wireframe: wireframe,
+      emissive: isSel ? new THREE.Color(.1,.2,.5) : new THREE.Color(0,0,0),
+      emissiveIntensity: isSel ? 1 : 0
+    });
+    const mesh = new THREE.Mesh(geo,mat);
+    mesh.castShadow=true; mesh.receiveShadow=true;
+    // item.px/py/pz = offset from interior corner of container
+    // World origin = container center
+    mesh.position.set(
+      item.px - c.W/2 + item.l/2,
+      item.py - c.H/2 + item.h/2,
+      item.pz - c.D/2 + item.w/2
+    );
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo),
+      new THREE.LineBasicMaterial({color:0xffffff,opacity: isSel?.7:.22,transparent:true}));
+    mesh.add(edges); boxGrp.add(mesh);
+  });
+}
+
+// ─── Animate ──────────────────────────────────────────────
+function animate(){ requestAnimationFrame(animate); renderer.render(scene,camera); drawLabels(); }
+animate(); resize(); updCam();
+
+// ═══════════════════════════════════════════════════════════
+// GEOMETRY & PHYSICS HELPERS
+// ═══════════════════════════════════════════════════════════
+const C = () => CONT[curType];
+
+function placedBoxes(skipId=null){
+  return items.filter(i => i.placed && i.id !== skipId).map(i=>({
+    id:i.id, name:i.name, weight:i.weight,
+    x0:i.px,       y0:i.py,       z0:i.pz,
+    x1:i.px+i.l,   y1:i.py+i.h,  z1:i.pz+i.w
+  }));
+}
+
+function aabbOverlap(a,b){
+  return a.x0 < b.x1-EPS && a.x1 > b.x0+EPS &&
+         a.y0 < b.y1-EPS && a.y1 > b.y0+EPS &&
+         a.z0 < b.z1-EPS && a.z1 > b.z0+EPS;
+}
+
+/**
+ * Geometry check: item must be fully inside container, no overlaps with others.
+ */
+function checkGeometry(px,py,pz,l,h,w,skipId=null){
+  const c = C();
+  if(px < -EPS || py < -EPS || pz < -EPS)
+    return {ok:false, msg:'Position cannot be negative.'};
+  if(px+l > c.W+EPS)
+    return {ok:false, msg:`Exceeds container length: item ends at ${(px+l).toFixed(3)}m, container is ${c.W}m.`};
+  if(py+h > c.H+EPS)
+    return {ok:false, msg:`Exceeds container height: item top at ${(py+h).toFixed(3)}m, container is ${c.H}m.`};
+  if(pz+w > c.D+EPS)
+    return {ok:false, msg:`Exceeds container depth: item ends at ${(pz+w).toFixed(3)}m, container is ${c.D}m.`};
+  const prop = {x0:px,y0:py,z0:pz, x1:px+l,y1:py+h,z1:pz+w};
+  for(const b of placedBoxes(skipId)){
+    if(aabbOverlap(prop,b)) return {ok:false, msg:`Overlaps with "${b.name}".`};
+  }
+  return {ok:true};
+}
+
+/**
+ * Weight stacking check:
+ * A heavier box CANNOT be placed on top of a lighter box.
+ * "On top of" = the proposed box's bottom face (py) is at or near the top face of another box,
+ *   AND they overlap in X-Z.
+ */
+function checkWeightStacking(px,py,pz,l,w,weight,skipId=null){
+  const errors = [];
+  for(const item of items.filter(i => i.placed && i.id !== skipId)){
+    // X-Z overlap
+    const xzOvlp = (px < item.px+item.l-EPS) && (px+l > item.px+EPS) &&
+                   (pz < item.pz+item.w-EPS) && (pz+w > item.pz+EPS);
+    if(!xzOvlp) continue;
+    const topOfBelow = item.py + item.h;
+    const isResting = Math.abs(py - topOfBelow) < 0.05; // 5cm tolerance
+    if(isResting && weight > item.weight + EPS){
+      errors.push({
+        hard: true,
+        msg: `⛔ Weight rule: ${weight}kg box CANNOT rest on "${item.name}" (${item.weight}kg). Lighter boxes must go on top.`
+      });
+    }
+  }
+  return errors;
+}
+
+/**
+ * Capacity check (STRICT):
+ * Uses exact arithmetic; item can only be added if BOTH volume AND weight fit.
+ * skipId: exclude a placed item (for re-placement).
+ */
+function checkCapacity(itemVol, itemWt, skipId=null){
+  const c = C();
+  const contVol = Math.round(c.W * c.H * c.D * 1000) / 1000;
+  const existing = items.filter(i => i.placed && i.id !== skipId);
+  const usedVol  = existing.reduce((s,i) => s + Math.round(i.l*i.h*i.w*10000)/10000, 0);
+  const usedWt   = existing.reduce((s,i) => s + i.weight, 0);
+  const freeVol  = contVol - usedVol;
+  const freeWt   = c.maxW  - usedWt;
+  if(itemVol > freeVol + EPS)
+    return {ok:false, msg:`Volume full — only ${freeVol.toFixed(3)} m³ free (need ${itemVol.toFixed(3)} m³).`};
+  if(itemWt > freeWt + EPS)
+    return {ok:false, msg:`Weight limit — only ${freeWt.toLocaleString()} kg left (need ${itemWt} kg).`};
+  return {ok:true};
+}
+
+// ═══════════════════════════════════════════════════════════
+// SMART AUTO-PACK (3D bin packing, heaviest-first)
+// ═══════════════════════════════════════════════════════════
+function findPosition(item){
+  const c = C();
+  // Candidate positions: 0 + every edge of already-placed boxes
+  const xs=[0], ys=[0], zs=[0];
+  placedBoxes().forEach(b=>{ xs.push(b.x1); ys.push(b.y1); zs.push(b.z1); });
+  // Unique sorted candidates within container
+  const uniq = arr => [...new Set(arr.map(v => Math.round(v*1000)/1000))].sort((a,b)=>a-b);
+  const vx = uniq(xs).filter(x => x+item.l <= c.W+EPS);
+  const vy = uniq(ys).filter(y => y+item.h <= c.H+EPS);
+  const vz = uniq(zs).filter(z => z+item.w <= c.D+EPS);
+
+  // Try bottom-up (y first), then left-right (x), then front-back (z)
+  for(const py of vy){
+    for(const px of vx){
+      for(const pz of vz){
+        if(checkGeometry(px,py,pz,item.l,item.h,item.w).ok){
+          const ww = checkWeightStacking(px,py,pz,item.l,item.w,item.weight);
+          if(!ww.find(e=>e.hard)) return {px,py,pz};
+        }
+      }
+    }
+  }
+  return null;
+}
+
+// ═══════════════════════════════════════════════════════════
+// UI ACTIONS
+// ═══════════════════════════════════════════════════════════
+function selectCont(type,el){
+  curType = type;
+  document.querySelectorAll('.cont-opt').forEach(e=>e.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('custom-form').style.display = (type==='custom') ? 'block' : 'none';
+  document.getElementById('hdr-cont').textContent = CONT[type].name;
+  // Unplace all items when switching container
+  items.forEach(i=>{i.placed=false;i.px=0;i.py=0;i.pz=0;});
+  clearLabels(); refreshBoxes(); buildContainer(); updateStats(); renderList(); renderManifest();
+}
+
+function applyCustom(){
+  const W  = Math.max(0.5, parseFloat(document.getElementById('cl').value)  || 10);
+  const D  = Math.max(0.5, parseFloat(document.getElementById('cw').value)  || 2.4);
+  const H  = Math.max(0.5, parseFloat(document.getElementById('ch').value)  || 2.6);
+  const mW = Math.max(100, parseFloat(document.getElementById('cmw').value) || 20000);
+  const nm = document.getElementById('cnm').value.trim() || 'Custom';
+  CONT['custom'] = {name:nm, W, D, H, maxW:mW};
+  document.getElementById('hdr-cont').textContent = nm;
+  items.forEach(i=>{i.placed=false;i.px=0;i.py=0;i.pz=0;});
+  clearLabels(); refreshBoxes(); buildContainer(); updateStats(); renderList(); renderManifest();
+}
+
+function setTruckPreset(L,D,H,mW,nm){
+  document.getElementById('cl').value  = L;
+  document.getElementById('cw').value  = D;
+  document.getElementById('ch').value  = H;
+  document.getElementById('cmw').value = mW;
+  document.getElementById('cnm').value = nm;
+  applyCustom();
+  notif(`Loaded preset: ${nm}`,'success');
+}
+
+function pickColor(c,el){
+  chosenColor = c;
+  document.querySelectorAll('.cdot').forEach(d=>d.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+function addCargo(){
+  const name = document.getElementById('carg-n').value.trim() || `Cargo #${uid}`;
+  const l  = Math.round(parseFloat(document.getElementById('carg-l').value)*100)/100 || 1;
+  const w  = Math.round(parseFloat(document.getElementById('carg-w').value)*100)/100 || 1;
+  const h  = Math.round(parseFloat(document.getElementById('carg-h').value)*100)/100 || 1;
+  const wt = parseFloat(document.getElementById('carg-wt').value) || 100;
+
+  if(l<=0||w<=0||h<=0){ notif('Enter valid positive dimensions.','error'); return; }
+
+  const c = C();
+  if(l > c.W || w > c.D || h > c.H){
+    notif(`Item (${l}×${w}×${h}m) bigger than container (${c.W}×${c.D}×${c.H}m).`,'error');
+    return;
+  }
+  // NOTE: We only add to manifest here; capacity is checked STRICTLY at place-time.
+  // But warn the user if even a single item would overflow
+  const cap = checkCapacity(l*h*w, wt);
+  if(!cap.ok){
+    notif('⚠ Cannot add: ' + cap.msg,'error');
+    return;
+  }
+
+  items.push({id:uid++, name, l, w, h, weight:wt, color:chosenColor, placed:false, px:0, py:0, pz:0});
+  document.getElementById('carg-n').value = '';
+  renderList(); updateStats(); notif('Added: '+name,'success');
+}
+
+function delItem(id,e){
+  e.stopPropagation();
+  items = items.filter(i=>i.id!==id);
+  if(selId===id){selId=null; updSelUI();}
+  clearLabels(); refreshBoxes(); renderList(); renderManifest(); updateStats();
+}
+
+function selItem(id){
+  selId = (selId===id) ? null : id;
+  updSelUI(); clearLabels(); refreshBoxes(); renderList();
+}
+
+function updSelUI(){
+  const item = items.find(i=>i.id===selId);
+  const badge  = document.getElementById('sel-badge');
+  const ctrl   = document.getElementById('pl-ctrl');
+  const hint   = document.getElementById('no-sel');
+  const wwEl   = document.getElementById('wt-warn');
+  if(item){
+    badge.style.display='block';
+    badge.textContent=`Selected: ${item.name} · ${item.weight.toLocaleString()}kg`;
+    ctrl.style.display='block'; hint.style.display='none'; wwEl.style.display='none';
+    document.getElementById('px').value = item.px.toFixed(2);
+    document.getElementById('py').value = item.py.toFixed(2);
+    document.getElementById('pz').value = item.pz.toFixed(2);
+  } else {
+    badge.style.display='none'; ctrl.style.display='none'; hint.style.display='block'; wwEl.style.display='none';
+  }
+}
+
+function liveUpdate(){
+  const item = items.find(i=>i.id===selId);
+  if(!item) return;
+  const px = parseFloat(document.getElementById('px').value)||0;
+  const py = parseFloat(document.getElementById('py').value)||0;
+  const pz = parseFloat(document.getElementById('pz').value)||0;
+  const wwEl = document.getElementById('wt-warn');
+
+  // Show weight warnings live
+  const warns = checkWeightStacking(px,py,pz,item.l,item.w,item.weight, item.placed?item.id:null);
+  if(warns.length){
+    wwEl.style.display='block';
+    wwEl.innerHTML = warns.map(w=>w.msg.replace('\n','<br>')).join('<br>');
+  } else {
+    wwEl.style.display='none';
+  }
+
+  // Clamp to container bounds for live preview
+  const c = C();
+  item.px = Math.max(0, Math.min(c.W-item.l, px));
+  item.py = Math.max(0, Math.min(c.H-item.h, py));
+  item.pz = Math.max(0, Math.min(c.D-item.w, pz));
+  // Only update visuals, don't mark as placed
+  clearLabels(); refreshBoxes();
+}
+
+function placeSelected(){
+  const item = items.find(i=>i.id===selId);
+  if(!item){ notif('Select an item first.','error'); return; }
+
+  const px = parseFloat(document.getElementById('px').value)||0;
+  const py = parseFloat(document.getElementById('py').value)||0;
+  const pz = parseFloat(document.getElementById('pz').value)||0;
+
+  // 1. Capacity check (exclude self if already placed)
+  const skipId = item.placed ? item.id : null;
+  const cap = checkCapacity(item.l*item.h*item.w, item.weight, skipId);
+  if(!cap.ok){ notif(cap.msg,'error'); return; }
+
+  // 2. Geometry / collision check
+  const geo = checkGeometry(px,py,pz,item.l,item.h,item.w,skipId);
+  if(!geo.ok){ notif(geo.msg,'error'); return; }
+
+  // 3. Weight stacking — hard block
+  const ww = checkWeightStacking(px,py,pz,item.l,item.w,item.weight, item.id);
+  const hard = ww.find(e=>e.hard);
+  if(hard){ notif(hard.msg,'warn'); return; }
+
+  item.px=px; item.py=py; item.pz=pz;
+  // Clamp just in case of float drift
+  const c=C();
+  item.px=Math.max(0,Math.min(c.W-item.l,item.px));
+  item.py=Math.max(0,Math.min(c.H-item.h,item.py));
+  item.pz=Math.max(0,Math.min(c.D-item.w,item.pz));
+  item.placed=true;
+
+  document.getElementById('wt-warn').style.display='none';
+  clearLabels(); refreshBoxes(); renderList(); renderManifest(); updateStats();
+  notif('Placed: '+item.name,'success');
+}
+
+function removeItem(){
+  const item = items.find(i=>i.id===selId);
+  if(!item||!item.placed){ notif('Item is not in the container.','warn'); return; }
+  item.placed=false;
+  document.getElementById('wt-warn').style.display='none';
+  clearLabels(); refreshBoxes(); renderList(); renderManifest(); updateStats();
+  notif('Removed from container: '+item.name,'warn');
+}
+
+function autoPackAll(){
+  const unpacked = items.filter(i=>!i.placed);
+  if(!unpacked.length){ notif('All items already placed!','success'); return; }
+
+  // Sort: heaviest first (must go bottom), then largest volume
+  unpacked.sort((a,b) => b.weight - a.weight || (b.l*b.h*b.w)-(a.l*a.h*a.w));
+
+  let placed=0, skip=0;
+  for(const item of unpacked){
+    // Pre-check capacity BEFORE trying to find position
+    const cap = checkCapacity(item.l*item.h*item.w, item.weight);
+    if(!cap.ok){ skip++; continue; }
+
+    const pos = findPosition(item);
+    if(pos){
+      item.px=pos.px; item.py=pos.py; item.pz=pos.pz; item.placed=true;
+      placed++;
+    } else {
+      skip++;
+    }
+  }
+  clearLabels(); refreshBoxes(); renderList(); renderManifest(); updateStats();
+  if(skip>0)
+    notif(`Packed ${placed} item(s). ${skip} could not fit (capacity/stacking/geometry).`,'warn');
+  else
+    notif(`✓ Auto-packed all ${placed} item(s)!`,'success');
+}
+
+function clearAll(){
+  items=[]; selId=null;
+  clearLabels(); refreshBoxes(); renderList(); renderManifest(); updateStats(); updSelUI();
+}
+
+// ─── Views ───────────────────────────────────────────────
+function setView(mode,btn){
+  document.querySelectorAll('.vp-btn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  const c=C(); const d=Math.max(c.W,c.H,c.D);
+  if(mode==='persp')       { sph={th:.6,ph:1.0,r:d*1.85}; pan={x:0,y:0,z:0}; }
+  else if(mode==='top')    { sph={th:0,ph:.01,r:d*2.2};   pan={x:0,y:0,z:0}; }
+  else if(mode==='front')  { sph={th:0,ph:Math.PI/2,r:d*2.2}; pan={x:0,y:0,z:0}; }
+  else if(mode==='side')   { sph={th:Math.PI/2,ph:Math.PI/2,r:d*2.2}; pan={x:0,y:0,z:0}; }
+  updCam();
+}
+
+function toggleWF(btn){
+  wireframe=!wireframe;
+  btn.classList.toggle('active',wireframe);
+  refreshBoxes();
+}
+
+function toggleLabels(btn){
+  showLabels=!showLabels;
+  btn.textContent = showLabels ? 'Labels ON' : 'Labels OFF';
+  btn.classList.toggle('active',showLabels);
+  if(!showLabels) clearLabels();
+}
+
+function resetCam(){
+  const d=Math.max(C().W,C().H,C().D);
+  sph={th:.6,ph:1.0,r:d*1.85}; pan={x:0,y:0,z:0}; updCam();
+}
+
+// ─── Stats ───────────────────────────────────────────────
+function updateStats(){
+  const c   = C();
+  const contVol = Math.round(c.W*c.H*c.D*1000)/1000;
+  const pl  = items.filter(i=>i.placed);
+  const uv  = Math.round(pl.reduce((s,i)=>s+i.l*i.h*i.w,0)*1000)/1000;
+  const uw  = pl.reduce((s,i)=>s+i.weight,0);
+  const vp  = Math.min(100, Math.round(uv/contVol*1000)/10); // 1 decimal
+  const wp  = Math.min(100, Math.round(uw/c.maxW*1000)/10);
+
+  document.getElementById('vpct').textContent = vp;
+  const vb = document.getElementById('vbar');
+  vb.style.width = Math.min(vp,100)+'%';
+  vb.className = 'bar-fill vfill' + (vp>90?' danger':vp>70?' warn':'');
+  document.getElementById('wbar').style.width = Math.min(wp,100)+'%';
+  document.getElementById('vused').textContent = uv.toFixed(3)+'/'+contVol.toFixed(3)+' m³';
+  document.getElementById('wused').textContent = uw.toLocaleString()+'/'+c.maxW.toLocaleString()+' kg';
+  document.getElementById('s-items').innerHTML  = items.length+'<span class="sc-unit">pcs</span>';
+  document.getElementById('s-placed').innerHTML = pl.length+'<span class="sc-unit">pcs</span>';
+  document.getElementById('s-wt').innerHTML     = uw.toLocaleString()+'<span class="sc-unit">kg</span>';
+  document.getElementById('s-free').innerHTML   = Math.max(0,contVol-uv).toFixed(3)+'<span class="sc-unit">m³</span>';
+  document.getElementById('hdr-items').textContent = pl.length+'/'+items.length+' placed';
+  document.getElementById('hdr-vol').textContent   = vp+'%';
+  document.getElementById('hdr-wt').textContent    = wp+'%';
+  document.getElementById('cap-banner').style.display = (vp>=99.9||wp>=99.9)?'block':'none';
+}
+
+// ─── Render Lists ────────────────────────────────────────
+function renderList(){
+  const el = document.getElementById('clist');
+  document.getElementById('mcnt').textContent = items.length+' items';
+  if(!items.length){
+    el.innerHTML='<div class="empty"><div class="eico">📋</div>Add items to begin</div>';
+    return;
+  }
+  el.innerHTML = items.map(i=>`
+    <div class="cargo-item${i.id===selId?' sel':''}${i.placed?' placed':''}" onclick="selItem(${i.id})">
+      <div class="cclr" style="background:${i.color}"></div>
+      <div class="cinfo">
+        <div class="cname">${i.name}</div>
+        <div class="cdims">${i.l}×${i.w}×${i.h}m · ${i.weight.toLocaleString()}kg</div>
+      </div>
+      <span class="cstat ${i.placed?'s-in':'s-pend'}">${i.placed?'In':'Out'}</span>
+      <button class="cdel" onclick="delItem(${i.id},event)">✕</button>
+    </div>`).join('');
+}
+
+function renderManifest(){
+  const el = document.getElementById('mlist');
+  const pl = items.filter(i=>i.placed);
+  if(!pl.length){
+    el.innerHTML='<div class="empty" style="padding:12px 0"><span style="font-size:11px;color:var(--muted)">No items placed yet</span></div>';
+    return;
+  }
+  el.innerHTML = pl.map((i,idx)=>`
+    <div class="mrow">
+      <span class="midx">${idx+1}</span>
+      <div class="mdot" style="background:${i.color}"></div>
+      <span class="mname">${i.name}</span>
+      <span class="mwt">${i.weight.toLocaleString()}kg</span>
+      <span class="mpos">(${i.px.toFixed(2)},${i.py.toFixed(2)},${i.pz.toFixed(2)})</span>
+    </div>`).join('');
+}
+
+// ─── Export ──────────────────────────────────────────────
+function exportManifest(){
+  const c  = C();
+  const pl = items.filter(i=>i.placed);
+  const uv = pl.reduce((s,i)=>s+i.l*i.h*i.w,0);
+  const uw = pl.reduce((s,i)=>s+i.weight,0);
+  const lines = [
+    'CargoViz 3D — Consignment Manifest','='.repeat(70),
+    `Container  : ${c.name}  (L:${c.W}m × W:${c.D}m × H:${c.H}m)`,
+    `Max Weight : ${c.maxW.toLocaleString()} kg  |  Total Volume: ${(c.W*c.H*c.D).toFixed(3)} m³`,
+    '',
+    `Items      : ${items.length} total, ${pl.length} placed`,
+    `Gross Wt   : ${uw.toLocaleString()} kg  (${Math.round(uw/c.maxW*100)}% of max)`,
+    `Volume Used: ${uv.toFixed(3)} m³  (${Math.round(uv/(c.W*c.H*c.D)*100)}% utilisation)`,
+    '',
+    'No.  Name                       L×W×H           Weight    Position (X, Y, Z)',
+    '-'.repeat(78),
+    ...pl.map((i,n)=>
+      `${String(n+1).padStart(3)}  ${i.name.padEnd(27)} ${(i.l+'×'+i.w+'×'+i.h+'m').padEnd(16)} ${String(i.weight.toLocaleString()+'kg').padStart(8)}  (${i.px.toFixed(2)}, ${i.py.toFixed(2)}, ${i.pz.toFixed(2)})`
+    ),
+    '',
+    `Generated  : ${new Date().toLocaleString()}`
+  ];
+  const blob = new Blob([lines.join('\n')],{type:'text/plain'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='cargo_manifest.txt'; a.click();
+}
+
+// ─── Notifications ───────────────────────────────────────
+function notif(msg, type='success'){
+  document.querySelectorAll('.notif').forEach(n=>n.remove());
+  const n = document.createElement('div');
+  n.className = `notif ${type}`;
+  const icons = {success:'✓', error:'✕', warn:'⚠'};
+  n.innerHTML = `<span>${icons[type]||'ℹ'}</span><span>${msg}</span>`;
+  document.body.appendChild(n);
+  setTimeout(()=>n.remove(), 4000);
+}
+
+// ─── Demo Data ───────────────────────────────────────────
+;[
+  {name:'Heavy Machinery', l:1.5,w:1.2,h:1.0, weight:850, color:'#ffa62b'},
+  {name:'Steel Coil',      l:1.2,w:1.2,h:1.2, weight:700, color:'#9ca3af'},
+  {name:'Auto Parts',      l:1.3,w:1.0,h:0.8, weight:420, color:'#ff5c5c'},
+  {name:'Electronics Box', l:1.0,w:0.8,h:0.6, weight:220, color:'#4f8ef7'},
+  {name:'Textiles Bale',   l:1.0,w:1.0,h:0.8, weight:175, color:'#7c5ce7'},
+  {name:'Glass Crates',    l:0.8,w:0.6,h:0.9, weight:140, color:'#00d8a3'},
+  {name:'Foam Padding',    l:1.2,w:1.0,h:0.4, weight:18,  color:'#a29bfe'},
+].forEach(d => items.push({...d, id:uid++, placed:false, px:0, py:0, pz:0}));
+
+buildContainer(); renderList(); updateStats();
+notif('Demo loaded — try ⚡ Auto-Pack!','success');
+</script>
+</body>
+</html>
