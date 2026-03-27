@@ -35,6 +35,9 @@
   .btn.dbtn:hover{background:rgba(255,92,92,.1);}
   /* LEFT */
   .left-panel{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+  .left-top{overflow-y:auto;flex-shrink:0;max-height:60%;}
+  .left-top::-webkit-scrollbar{width:4px;}
+  .left-top::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:4px;}
   .panel-section{padding:12px 14px;border-bottom:1px solid var(--border);}
   .panel-title{font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;
     color:var(--muted);margin-bottom:9px;display:flex;justify-content:space-between;align-items:center;}
@@ -192,6 +195,7 @@
 
 <!-- LEFT PANEL -->
 <div class="left-panel">
+  <div class="left-top">
   <div class="panel-section">
     <div class="panel-title">Container Type</div>
     <div class="cont-grid">
@@ -260,8 +264,9 @@
     </div>
     <button class="btn primary" style="width:100%;font-size:13px;padding:8px" onclick="addCargo()">+ Add to Manifest</button>
   </div>
+  </div><!-- end .left-top -->
 
-  <div class="panel-title" style="padding:9px 14px 2px;font-size:10px">
+  <div class="panel-title" style="padding:9px 14px 2px;font-size:10px;flex-shrink:0">
     MANIFEST <span id="mcnt" style="font-size:10px;font-weight:400;color:var(--muted2)">0 items</span>
   </div>
   <div class="cargo-list" id="clist">
@@ -514,12 +519,6 @@ function buildContainer(){
     p.position.set(sx*(c.W/2-.035),0,sz*(c.D/2-.035)); contGrp.add(p);
   });
 
-  const rm = new THREE.MeshStandardMaterial({color:0x182240,metalness:.7,roughness:.4});
-  const nr = Math.max(1,Math.floor(c.W/2));
-  for(let i=1;i<nr;i++){
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(.04,c.H,c.D+.04),rm);
-    rib.position.set(-c.W/2+i*(c.W/nr),0,0); contGrp.add(rib);
-  }
   pan={x:0,y:0,z:0};
   resetCam();
 }
